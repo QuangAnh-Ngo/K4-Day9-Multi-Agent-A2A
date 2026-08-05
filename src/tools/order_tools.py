@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from src.data_loader import get_table
-from src.tools.common import fmt_ts
+from src.tools.common import fmt_ts, ordered_unique
 
 
 def get_order(order_id: str) -> dict | None:
@@ -75,3 +75,27 @@ def get_products(product_ids: list[str]) -> list[dict]:
             }
         )
     return result
+
+
+def get_order_context(order_id: str) -> dict:
+    """One-call domain fetch combining get_order + get_items + get_sellers + get_products,
+    so the Order & Product Agent can reason over everything in a single tool-calling turn
+    instead of 4 sequential dependent round trips (keeps token/latency cost per case low
+    without changing what real data the agent reasons over)."""
+    order = get_order(order_id)
+    items = get_items(order_id)
+    seller_ids = ordered_unique([item["seller_id"] for item in items])
+    product_ids = ordered_unique([item["product_id"] for item in items])
+    sellers = get_sellers(seller_ids)
+    products = get_products(product_ids)
+    product_category = {p["product_id"]: p["category_name"] for p in products}
+    category_names = ordered_unique(
+        [product_category[pid] for pid in product_ids if product_category.get(pid)]
+    )
+    return {
+        "order": order,
+        "items": items,
+        "sellers": sellers,
+        "products": products,
+        "category_names": category_names,
+    }

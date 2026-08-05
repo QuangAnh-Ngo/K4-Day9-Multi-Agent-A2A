@@ -35,3 +35,14 @@ def get_related_order_ids(customer_unique_id: str, exclude_order_id: str) -> lis
     related = related.loc[related["order_id"] != exclude_order_id]
     related = related.sort_values("order_purchase_timestamp")
     return related["order_id"].tolist()
+
+
+def get_customer_context(order_id: str) -> dict:
+    """One-call domain fetch combining get_customer_for_order + get_related_order_ids,
+    so the Customer Agent can reason over identity + history in a single tool-calling
+    turn instead of 2 sequential dependent round trips."""
+    customer = get_customer_for_order(order_id)
+    related_order_ids = (
+        get_related_order_ids(customer["customer_unique_id"], order_id) if customer else []
+    )
+    return {"customer": customer, "related_order_ids": related_order_ids}

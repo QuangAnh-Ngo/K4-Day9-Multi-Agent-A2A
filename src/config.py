@@ -23,6 +23,14 @@ load_dotenv(ROOT_DIR / ".env")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
+# Each Groq key has its own separate 6000 TPM cap (see groq_utils.py). Rotating
+# across every configured key -- primary plus fallback_1..fallback_5 -- lets the
+# pipeline run several agents' worth of tokens per minute instead of being
+# capped by a single key.
+_FALLBACK_ENV_KEYS = [f"fallback_{i}" for i in range(1, 6)]
+GROQ_API_KEYS = [GROQ_API_KEY] + [os.environ.get(name, "") for name in _FALLBACK_ENV_KEYS]
+GROQ_API_KEYS = [key for key in GROQ_API_KEYS if key]
+
 # Only production Groq model currently <=10B params (verified 2026-08-05 via
 # console.groq.com/docs/models): llama-3.1-8b-instant, 8B, supports tool use.
 GROQ_MODEL_8B = "llama-3.1-8b-instant"

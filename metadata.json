@@ -1,0 +1,26 @@
+{
+  "agents": {
+    "customer_agent": "llama-3.1-8b-instant",
+    "order_product_agent": "llama-3.1-8b-instant",
+    "payment_agent": "llama-3.1-8b-instant",
+    "delivery_agent": "llama-3.1-8b-instant",
+    "policy_agent": "llama-3.1-8b-instant"
+  },
+  "model_name": "llama-3.1-8b-instant",
+  "model_param_size_b": 8,
+  "provider": "groq",
+  "framework": "custom-python-orchestrator",
+  "runtime": {
+    "python_version": "3.14.0",
+    "groq_sdk_version": "1.6.0",
+    "orchestration": "sequential per-case pipeline (src/pipeline.py), no external agent framework",
+    "temperature": 0,
+    "api_key_rotation": "round-robin across 6 Groq API keys (primary + 5 fallback), see src/agents/groq_utils.py"
+  },
+  "run_summary": {
+    "cases_processed": 50,
+    "cases_failed": 0,
+    "verifier_issues": 0,
+    "trace_entries": 904
+  }
+}
