@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from src.data_loader import get_table
 from src.tools.common import round2
+from src.tools.order_tools import get_items
 
 
 def get_payments(order_id: str) -> list[dict]:
@@ -21,12 +22,15 @@ def get_payments(order_id: str) -> list[dict]:
     return result
 
 
-def compute_payment_reconciliation(items: list[dict], payments: list[dict]) -> dict:
+def compute_payment_reconciliation(order_id: str) -> dict:
     """expected_total = sum(price)+sum(freight); reconciled = |payment - expected| <= 0.10 BRL.
 
     Per README: order with no item rows => expected_total_brl, difference_brl,
-    reconciled must be null.
+    reconciled must be null. Re-fetches items/payments internally so the agent
+    only needs to pass order_id (no float transcription through the model).
     """
+    items = get_items(order_id)
+    payments = get_payments(order_id)
     payment_total = round2(sum(p["payment_value"] for p in payments))
 
     if items:
@@ -56,4 +60,14 @@ def compute_payment_reconciliation(items: list[dict], payments: list[dict]) -> d
         "difference_brl": difference,
         "reconciled": reconciled,
         "payment_types": payment_types,
+    }
+
+
+def get_payment_context(order_id: str) -> dict:
+    """One-call domain fetch combining get_payments + compute_payment_reconciliation,
+    so the Payment Agent can reason over rows + reconciliation in a single tool-calling
+    turn instead of 2 sequential round trips."""
+    return {
+        "payments": get_payments(order_id),
+        "reconciliation": compute_payment_reconciliation(order_id),
     }

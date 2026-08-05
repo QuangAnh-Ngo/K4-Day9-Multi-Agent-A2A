@@ -66,3 +66,13 @@ def compute_seller_handoff(order_id: str) -> dict:
             late_ids.append(seller_id)
 
     return {"seller_handoff_analysis": analysis, "late_handoff_seller_ids": late_ids}
+
+
+def get_delivery_context(order_id: str) -> dict:
+    """One-call domain fetch combining compute_delivery_variance + compute_seller_handoff,
+    so the Delivery Agent can reason over both in a single tool-calling turn instead of
+    2 sequential round trips."""
+    return {
+        "delivery_variance": compute_delivery_variance(order_id),
+        "seller_handoff": compute_seller_handoff(order_id),
+    }

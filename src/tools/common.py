@@ -26,3 +26,11 @@ def hours_between(later, earlier) -> float | None:
         return None
     delta = later - earlier
     return round2(delta.total_seconds() / 3600)
+
+
+def ordered_unique(values: list) -> list:
+    seen = []
+    for v in values:
+        if v not in seen:
+            seen.append(v)
+    return seen

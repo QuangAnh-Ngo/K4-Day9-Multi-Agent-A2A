@@ -264,7 +264,40 @@ Trong repo phải có thêm:
 | 13h30-17h30 | Checkpoint 2 | Competition          |
 | 17h30-18h   | Checkpoint 3 | Chốt leaderboard     |
 
-## 9. Lưu ý
+## 9. Sơ đồ luồng đã triển khai (thực tế)
+
+Sơ đồ dưới đây mô tả đúng luồng chạy hiện có trong code (`src/pipeline.py` → `src/coordinator.py`), không phải bản gợi ý ở mục 7.
+
+```mermaid
+flowchart TD
+    A["input/EC_xxx.json"] --> B["pipeline.py: vòng lặp từng case"]
+    B --> C["coordinator.run_case(order_id)"]
+
+    C --> D1["customer_agent.run"]
+    C --> D2["order_product_agent.run"]
+    C --> D3["payment_agent.run"]
+    C --> D4["delivery_agent.run"]
+    D1 & D2 & D3 & D4 -. "chỉ nhận order_id, độc lập\nkhông có gói handoff thật\noutput chỉ ghi log, không dùng lại" .-> T["trace.jsonl"]
+
+    C --> E["Coordinator tự gọi lại\nsrc/tools/*.py (deterministic)\norder, items, payments,\ndelivery variance, seller handoff, customer"]
+    E --> F["evidence_bundle:\nboolean facts + payment_reconciliation"]
+    F --> G["policy_agent.run(evidence_bundle)\n(LLM thật, quyết định duy nhất)"]
+    G -->|"primary_issue, confidence, rationale"| H["policy_rules.derive_policy_output\n(tra bảng, không LLM)"]
+    H --> I["assemble output JSON\ntheo README mục 6"]
+    I --> J["verifier.verify(output, trace)\n(code thuần: limit, enum, format,\nđối chiếu CSV)"]
+    J -->|"issues (không chặn ghi file)"| T
+    J --> K["output/EC_xxx.json"]
+```
+
+Ghi chú về hiện trạng (để đối chiếu với mục 7):
+
+- **Multi-agent**: đạt — Coordinator gọi 5 agent chuyên trách (Customer, Order&Product, Payment, Delivery, Policy).
+- **Handoff**: chưa đầy đủ — 4 agent evidence hiện chạy độc lập, mỗi agent chỉ nhận `order_id`; chưa có gói tin (ticket ID, fact, evidence ID, phần còn thiếu, việc cần làm tiếp) được truyền từ agent này sang agent kế tiếp. Output của 4 agent này được log vào `trace.jsonl` nhưng không được Coordinator dùng lại cho kết quả cuối.
+- **Grounding**: đạt — mọi số liệu cuối cùng (refund, evidence_ids) được Coordinator tính lại trực tiếp từ `src/tools/*.py`, không lấy số LLM tự đánh máy; Verifier đối chiếu ngược `order_id`/`item_id`/`payment_id`/`seller_id` với CSV gốc.
+- **LLM thật**: chỉ có `policy_agent` — quyết định `primary_issue` (1 trong 6 dòng `EC_POLICY_V2`). Mọi hệ quả sau đó (refund, root cause, responsible party, action, thứ tự secondary issue) là tra bảng xác định trong `src/policy_rules.py`.
+- **Verifier**: đạt một phần — kiểm tra limit/enum/format/tồn tại theo từng case; chưa có bước đối chiếu evidence agent vs Coordinator, và chưa kiểm tra tính nhất quán ở cấp cohort (giữa các case).
+
+## 10. Lưu ý
 
 1. Mỗi agent chỉ được sử dụng model dưới hoặc bằng **10B parameters**, chạy local hoặc qua provider tùy ý.
 2. Khi nộp bài, chỉ nén folder `output/` thành file zip; không đưa source code, `.env` hoặc các file audit vào zip này.
